@@ -1,3 +1,8 @@
+## Unreleased
+- Migrate Android build configuration to AGP 9.3.1, Kotlin 2.4.20 and Java 17.
+- Replace JCenter with Maven Central and retain the Zalo SDK Maven repository.
+- Use the current Flutter Kotlin setup; require Flutter 3.44 or newer.
+
 ## 0.0.8
 - Fix issue #16
 
