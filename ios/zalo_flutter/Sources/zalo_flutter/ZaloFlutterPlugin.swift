@@ -3,10 +3,10 @@ import UIKit
 import ZaloSDK
 import os
 
-public class SwiftZaloFlutterPlugin: NSObject, FlutterPlugin {
+public class ZaloFlutterPlugin: NSObject, FlutterPlugin {
     public static func register(with registrar: FlutterPluginRegistrar) {
         let channel = FlutterMethodChannel(name: "zalo_flutter", binaryMessenger: registrar.messenger())
-        let instance = SwiftZaloFlutterPlugin()
+        let instance = ZaloFlutterPlugin()
         registrar.addMethodCallDelegate(instance, channel: channel)
         /// Zalo sdk
         if let zaloAppID = Bundle.main.infoDictionary?["ZaloAppID"] as? String {
