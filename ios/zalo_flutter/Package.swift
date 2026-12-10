@@ -24,6 +24,9 @@ let package = Package(
                 .product(name: "FlutterFramework", package: "FlutterFramework"),
                 "ZaloSDK",
                 "ZaloSDKCoreKit",
+            ],
+            linkerSettings: [
+                .unsafeFlags(["-ObjC"])
             ]
         ),
         .binaryTarget(
