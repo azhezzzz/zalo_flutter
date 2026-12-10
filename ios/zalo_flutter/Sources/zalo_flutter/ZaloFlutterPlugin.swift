@@ -99,7 +99,7 @@ public class ZaloFlutterPlugin: NSObject, FlutterPlugin {
         let codeVerifier = arguments["codeVerifier"] as! String
         let codeChallenge = arguments["codeChallenge"] as! String
         let extInfo = arguments["extInfo"] as? [AnyHashable : Any]
-        let rootViewController = UIApplication.shared.keyWindow?.rootViewController
+        let rootViewController = currentRootViewController()
         
         ZaloSDK.sharedInstance().authenticateZalo(with: ZAZAloSDKAuthenTypeViaZaloAppAndWebView, parentController: rootViewController, codeChallenge: codeChallenge, extInfo: extInfo) { (authenResponse) in
             if let authenResponse = authenResponse {
@@ -204,8 +204,10 @@ public class ZaloFlutterPlugin: NSObject, FlutterPlugin {
     }
     
     func shareMessage(_ call: FlutterMethodCall,_ result: @escaping FlutterResult) {
-        let viewController: UIViewController =
-                    (UIApplication.shared.delegate?.window??.rootViewController)!;
+        guard let viewController = currentRootViewController() else {
+            result(false)
+            return
+        }
         let arguments = call.arguments as! Dictionary<String, Any>
         let link = arguments["link"] as! String
         let message = arguments["message"] as! String
@@ -221,6 +223,22 @@ public class ZaloFlutterPlugin: NSObject, FlutterPlugin {
     }
     
     /// Common
+
+    private func currentRootViewController() -> UIViewController? {
+        if #available(iOS 13.0, *) {
+            let windowScenes = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+            let activeScene = windowScenes.first { $0.activationState == .foregroundActive }
+                ?? windowScenes.first { $0.activationState == .foregroundInactive }
+                ?? windowScenes.first
+            if let rootVC = activeScene?.windows.first(where: { $0.isKeyWindow })?.rootViewController
+                ?? activeScene?.windows.first?.rootViewController {
+                return rootVC
+            }
+        }
+        return UIApplication.shared.delegate?.window??.rootViewController
+            ?? UIApplication.shared.keyWindow?.rootViewController
+    }
     
     func withZOGraphCallBack(result: @escaping FlutterResult) -> ZOGraphCallback {
         return { (response) -> Void in

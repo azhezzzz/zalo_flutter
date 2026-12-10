@@ -52,8 +52,7 @@ kotlin {
 }
 
 dependencies {
-    api "me.zalo:sdk-core:+"
-    api "me.zalo:sdk-auth:+"
-    api "me.zalo:sdk-openapi:+"
-
+    api "me.zalo:sdk-core:4.24.1101"
+    api "me.zalo:sdk-auth:4.24.1101"
+    api "me.zalo:sdk-openapi:4.24.1101"
 }

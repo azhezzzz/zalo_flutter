@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Base64
 import android.util.Log
 import androidx.annotation.NonNull
@@ -34,7 +35,7 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private val channelName = "zalo_flutter"
 
     private lateinit var context: Context
-    private lateinit var activity: Activity
+    private var activity: Activity? = null
 
     private val zaloInstance = ZaloSDK.Instance
     private val zaloOpenApi = OpenAPIService()
@@ -53,11 +54,17 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         channel.setMethodCallHandler(null)
     }
 
-    override fun onDetachedFromActivityForConfigChanges() {}
+    override fun onDetachedFromActivityForConfigChanges() {
+        activity = null
+    }
 
-    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {}
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        activity = binding.activity
+    }
 
-    override fun onDetachedFromActivity() {}
+    override fun onDetachedFromActivity() {
+        activity = null
+    }
 
     override fun onMethodCall(@NonNull call: MethodCall, @NonNull result: Result) {
         try {
@@ -90,11 +97,16 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
     @Throws(Exception::class)
     private fun login(call: MethodCall, result: Result) {
+        val currentActivity = activity
+        if (currentActivity == null) {
+            result.success(null)
+            return
+        }
         val arguments = call.arguments as Map<*, *>
         val refreshToken = arguments["refreshToken"] as String?
 
         if (refreshToken != null) {
-            zaloInstance.getAccessTokenByRefreshToken(activity, refreshToken, withZOGraphCallBack(result))
+            zaloInstance.getAccessTokenByRefreshToken(currentActivity, refreshToken, withZOGraphCallBack(result))
         } else {
             loginWithoutRefreshToken(call, result)
         }
@@ -102,6 +114,11 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
     @Throws(Exception::class)
     private fun loginWithoutRefreshToken(call: MethodCall, result: Result) {
+        val currentActivity = activity
+        if (currentActivity == null) {
+            result.success(null)
+            return
+        }
         val arguments = call.arguments as Map<*, *>
         val extInfo = JSONObject(arguments["extInfo"] as Map<*, *>)
 
@@ -111,7 +128,7 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         val listener: OAuthCompleteListener = object : OAuthCompleteListener() {
             override fun onGetOAuthComplete(response: OauthResponse) {
                 val oauthCode = response.oauthCode
-                zaloInstance.getAccessTokenByOAuthCode(activity, oauthCode, codeVerifier, withZOGraphCallBack(result))
+                zaloInstance.getAccessTokenByOAuthCode(currentActivity, oauthCode, codeVerifier, withZOGraphCallBack(result))
             }
 
             override fun onAuthenError(errorResponse: ErrorResponse?) {
@@ -128,7 +145,7 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 result.success(map)
             }
         }
-        zaloInstance.authenticateZaloWithAuthenType(activity, LoginVia.APP_OR_WEB, codeChallenge, extInfo, listener)
+        zaloInstance.authenticateZaloWithAuthenType(currentActivity, LoginVia.APP_OR_WEB, codeChallenge, extInfo, listener)
     }
 
     @Throws(Exception::class)
@@ -222,6 +239,11 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
     @Throws(Exception::class)
     private fun shareMessage(call: MethodCall, result: Result) {
+        val currentActivity = activity
+        if (currentActivity == null) {
+            result.success(false)
+            return
+        }
         val arguments = call.arguments as Map<*, *>
         val link = arguments["link"] as String
         val message = arguments["message"] as String
@@ -230,7 +252,7 @@ class ZaloFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         feed.msg = message
         feed.link = link
         feed.appName = appName
-        zaloOpenApi.shareMessage(activity, feed, null)
+        zaloOpenApi.shareMessage(currentActivity, feed, null)
         result.success(true)
     }
 
@@ -288,14 +310,25 @@ private object AppHelper {
     fun getHashKey(@NonNull context: Context): String {
         try {
             val packageManager = context.packageManager
-            val info = packageManager.getPackageInfo(
-                context.packageName,
-                PackageManager.GET_SIGNATURES
-            )
-            for (signature in info.signatures) {
-                val md = MessageDigest.getInstance("SHA")
-                md.update(signature.toByteArray())
-                return Base64.encodeToString(md.digest(), Base64.DEFAULT)
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = packageManager.getPackageInfo(
+                    context.packageName,
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                info.signingInfo?.apkContentsSigners
+            } else {
+                val info = packageManager.getPackageInfo(
+                    context.packageName,
+                    PackageManager.GET_SIGNATURES
+                )
+                info.signatures
+            }
+            if (signatures != null) {
+                for (signature in signatures) {
+                    val md = MessageDigest.getInstance("SHA")
+                    md.update(signature.toByteArray())
+                    return Base64.encodeToString(md.digest(), Base64.DEFAULT)
+                }
             }
             return ""
         } catch (e: PackageManager.NameNotFoundException) {

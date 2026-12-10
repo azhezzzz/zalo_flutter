@@ -68,13 +68,16 @@ class ZaloFlutter {
   /// * More info Ios: https://developers.zalo.me/docs/sdk/ios-sdk/dang-nhap/xac-minh-lai-refreshtoken-post-5730
   static Future<bool> validateRefreshToken({
     required String refreshToken,
-    List<Object> externalInfo = const <Object>[],
+    Object? externalInfo = const <String, dynamic>{},
   }) async {
+    final Map<String, dynamic> extInfo = externalInfo is Map<dynamic, dynamic>
+        ? Map<String, dynamic>.from(externalInfo)
+        : const <String, dynamic>{};
     final bool? rs = await channel.invokeMethod<bool?>(
       'validateRefreshToken',
       <String, dynamic>{
         'refreshToken': refreshToken,
-        'extInfo': externalInfo,
+        'extInfo': extInfo,
       },
     ).setTimeout(_timeout);
     return rs == true;
